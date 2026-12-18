@@ -502,14 +502,14 @@ const DEMO=/[?&]demo\b/.test(location.search);
 const TQ={on:false,busy:false,dev:null,tx:null,kg:0,mv:null,low:false,fake:null,rec:null,last:null,lastWork:null,tries:0};
 function tqMsg(t){const m=$('#tqmsg');m.textContent=t||'';m.hidden=!t}
 async function tqCmd(b){if(TQ.fake)return;if(!TQ.tx)return;try{await (TQ.tx.writeValueWithoutResponse?TQ.tx.writeValueWithoutResponse(new Uint8Array([b])):TQ.tx.writeValue(new Uint8Array([b])))}catch(e){try{await TQ.tx.writeValue(new Uint8Array([b]))}catch(e2){}}}
-function tqSample(w){TQ.kg=w;if(TQ.rec){TQ.rec.pts.push([performance.now()-TQ.rec.t0,w])}}
+function tqSample(w){TQ.kg=w;TQ.at=performance.now();if(TQ.rec){TQ.rec.pts.push([performance.now()-TQ.rec.t0,w])}}
 function tqData(e){const v=e.target.value;if(!v||v.byteLength<2)return;const k=v.getUint8(0),n=v.getUint8(1);
  if(k===1){for(let o=2;o+8<=Math.min(v.byteLength,2+n);o+=8){const w=v.getFloat32(o,true);if(!isNaN(w))tqSample(w)}}
  else if(k===0&&n>=4&&TQ.wantBat){TQ.wantBat=false;TQ.mv=v.getUint32(2,true);tqUI()}
  else if(k===4){TQ.low=true;tqUI()}}
 const tqBat=()=>TQ.mv?Math.max(0,Math.min(100,Math.round((TQ.mv-3300)/9))):null;
 async function tqOpen(dev){const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(TQS),rx=await svc.getCharacteristic(TQRX);TQ.tx=await svc.getCharacteristic(TQTX);
- await rx.startNotifications();rx.addEventListener('characteristicvaluechanged',tqData);TQ.wantBat=true;await tqCmd(0x6f);await new Promise(r=>setTimeout(r,250));await tqCmd(0x65);TQ.on=true;TQ.tries=0;tqMsg('');tqUI()}
+ await rx.startNotifications();rx.addEventListener('characteristicvaluechanged',tqData);TQ.wantBat=true;await tqCmd(0x6f);await new Promise(r=>setTimeout(r,250));await tqCmd(0x65);TQ.at=performance.now();TQ.on=true;TQ.tries=0;tqMsg('');tqUI()}
 async function tqConnect(){if(TQ.on||TQ.busy)return;
  if(DEMO){TQ.fake=setInterval(tqFake,25);TQ.on=true;TQ.mv=3950;tqUI();return}
  if(!navigator.bluetooth){tqMsg("This browser can't use Bluetooth. Use Chrome or Edge on Android, Windows, Mac or ChromeOS. On iPhone, open this page in the Bluefy browser.");return}
@@ -520,7 +520,12 @@ async function tqConnect(){if(TQ.on||TQ.busy)return;
 async function tqLost(){TQ.on=false;TQ.tx=null;tqUI();if(!TQ.dev||TQ.tries>=3)return;TQ.tries++;tqMsg('Tindeq disconnected. Reconnecting…');
  try{await new Promise(r=>setTimeout(r,800));await tqOpen(TQ.dev)}catch(e){if(TQ.tries>=3)tqMsg('Tindeq disconnected. Press Connect to pair it again.');else tqLost()}}
 async function tqDisconnect(){if(TQ.fake){clearInterval(TQ.fake);TQ.fake=null}else{TQ.tries=9;try{await tqCmd(0x66);TQ.dev&&TQ.dev.gatt.disconnect()}catch(e){}}TQ.on=false;TQ.dev=null;tqUI()}
-function tqTare(){if(TQ.fake){TQ.fakeOff=0;return}tqCmd(0x64)}
+// The Progressor ends its weight stream when it tares, so stop, zero, then start streaming again.
+const tqWait=ms=>new Promise(r=>setTimeout(r,ms));
+async function tqTare(){if(TQ.fake){TQ.fakeOff=0;return}if(!TQ.on||TQ.taring)return;TQ.taring=true;
+ try{await tqCmd(0x66);await tqWait(150);await tqCmd(0x64);await tqWait(600);await tqCmd(0x65);TQ.at=performance.now()}finally{TQ.taring=false}}
+// Watchdog: if samples stop arriving while connected, ask the Progressor to stream again.
+setInterval(()=>{if(TQ.on&&!TQ.fake&&!TQ.taring&&TQ.tx&&performance.now()-(TQ.at||0)>1500){TQ.at=performance.now();tqCmd(0x65)}},500);
 // simulated device for ?demo: follows the timer so the screens can be checked without hardware
 function tqFake(){let w=(Math.random()-.5)*.15;if(TM&&!TM.paused){const ph=TM.seq[TM.i];if(ph.k==='work'){const t=ph.s-(TM.end-Date.now())/1000,goal=ph.tk!=null?ph.tk*(1+(Math.random()-.5)*.03):(ph.best||35)*1.02,ramp=Math.min(1,t/.45);
  w=goal*ramp*(1+Math.sin(t*5)*.012)+(Math.random()-.5)*.4;if(ph.rk==='hold'&&ph.arm==='L'&&t>ph.s-2)w*=.96}}for(let i=0;i<2;i++)tqSample(w)}
