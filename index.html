@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>20mm finger block</title>
+<meta name="theme-color" content="#101215">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finger Block">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="claude:search" content="An 8-week training app for one-arm finger strength on a 20mm edge, measured with a Tindeq force sensor. Each week lists the sessions to complete on any days, with readiness spacing; each session shows numbered steps with target loads in kg for each arm, a set-by-set work and rest layout and a full-screen guided interval timer with warm-up pulls. It connects to a Tindeq Progressor over Bluetooth to show live force against the target and record each rep. It also keeps a session log with progression advice, test results, a progress chart and backup and restore. A hangboard or fingerboard training tracker for climbers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -151,6 +157,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
     <div class="figbox" id="plan">
       <div class="figtop"><h3>How the session runs</h3><button class="pri" id="go">Start timer</button></div>
       <label class="chk" id="warmwrap"><input type="checkbox" id="warmon" checked> Include warm-up pulls in the timer</label>
+      <label class="chk"><input type="checkbox" id="autoon" checked> With the Tindeq, start each rep as soon as I pull</label>
       <p class="tqnote" id="tqnote"></p>
       <div id="flow"></div>
     </div>
@@ -267,44 +274,127 @@ svg .m{fill:var(--mute)}
 </main>
 
 <style>
-.tm{position:fixed;inset:0;z-index:50;display:grid;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:#202328;color:#fff;transition:background .3s}
+.tm{position:fixed;inset:0;z-index:50;display:grid;grid-template-columns:minmax(260px,320px) 1fr;background:#101215;color:#f5f4f0;--z:#f5f4f0;--zg:rgba(255,255,255,0);--ok:#22d07f;--lo:#ffb020;--hi:#ff4d5e;transition:background .35s}
 .tm[hidden]{display:none}
-.tm.work{background:#c81e63}
-.tmin{display:grid;grid-template-rows:auto 1fr auto auto auto;gap:12px;max-width:720px;width:100%;margin:0 auto;min-height:0}
-.tmtop{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:500}
-.tm button{background:transparent;border:1.5px solid rgba(255,255,255,.6);color:#fff;min-width:104px}
-.tm :focus-visible{outline-color:#fff}
-.tmmain{display:grid;align-content:center;justify-items:center;text-align:center;gap:4px}
-#tmkind{font:600 clamp(20px,3vw,26px) Barlow,sans-serif;opacity:.9;min-height:1.2em}
-#tmarm{font:700 clamp(44px,9vw,76px)/1 "Barlow Condensed",sans-serif}
-#tmnum{font:700 clamp(110px,30vw,240px)/.9 "Barlow Condensed",sans-serif}
-#tmtgt{font:700 clamp(28px,5vw,44px) Barlow,sans-serif}#tmtgt:empty{display:none}
-#tmup{margin-top:18px;padding:12px 24px;border:2px solid rgba(255,255,255,.55);border-radius:14px;display:grid;gap:4px;justify-items:center}#tmup:empty{display:none}
-#tmup small{font-size:18px;opacity:.85}#tmup b{font:700 clamp(36px,8vw,64px)/1.05 "Barlow Condensed",sans-serif;white-space:normal}
-.tmbar{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}.tmbar i{display:block;height:100%;width:0;background:#fff}
-#tmnext{margin:0;text-align:center;font-size:18px;opacity:.9;min-height:1.5em}
-.tmbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.tmbtns .big{background:#fff;color:#202328;border-color:#fff;font-weight:600}
+.tm[data-zone=in]{--z:var(--ok);--zg:rgba(34,208,127,.22)}
+.tm[data-zone=low]{--z:var(--lo);--zg:rgba(255,176,32,.16)}
+.tm[data-zone=high]{--z:var(--hi);--zg:rgba(255,77,94,.2)}
+.tm[data-ph=work]:not(.live){background:#c81e63}
+.tm[data-ph=ready]:not(.live){background:#14532d}
+.tm::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(90% 70% at 65% 105%,var(--zg),transparent 70%);transition:background .3s}
+.tm button{background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.32);color:#fff;min-width:96px;min-height:48px;border-radius:12px;font-weight:600}
+.tm button:hover{border-color:#fff}
+.tm :focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* side panel */
+.tmside{position:relative;z-index:1;display:flex;flex-direction:column;min-height:0;background:rgba(255,255,255,.035);border-right:1px solid rgba(255,255,255,.08);padding:max(18px,env(safe-area-inset-top)) 0 max(12px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left))}
+.tmside h2{font-size:24px;padding:0 18px}
+.tmside>p{margin:2px 18px 0;font-size:14px;color:rgba(255,255,255,.62)}
+.tmarms{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 14px 6px}
+.tmarms div{background:rgba(255,255,255,.06);border-radius:12px;padding:8px 12px}
+.tmarms small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.tmarms b{font:700 26px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tmarms span{display:block;font-size:12px;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums}
+.tmlist{list-style:none;margin:0;padding:4px 10px 16px;overflow:auto;flex:1;overscroll-behavior:contain}
+.tmblk{font:700 12px Barlow,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.5);padding:14px 8px 6px}
+.tmrep{display:grid;grid-template-columns:30px 1fr auto;gap:2px 10px;align-items:center;padding:8px;border-radius:12px;font-size:14px;transition:background .25s,opacity .25s}
+.tmrep .ar{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:rgba(255,255,255,.1)}
+.tmrep .t{font-weight:600;line-height:1.2}.tmrep .t small{display:block;font-weight:500;font-size:12px;color:rgba(255,255,255,.55)}
+.tmrep .v{text-align:right;font:700 20px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tmrep .c{grid-column:3;justify-self:end;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.12);font-variant-numeric:tabular-nums}
+.tmrep .c.ok{background:var(--ok);color:#06130c}.tmrep .c.lo{background:var(--lo);color:#1a1002}.tmrep .c.hi{background:var(--hi);color:#1a0306}
+.tmrep svg{grid-column:2/4;width:100%;height:24px;display:block}
+.tmrep.todo{opacity:.42}
+.tmrep.done .ar{background:#f5f4f0;color:#101215}
+.tmrep.cur{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);opacity:1}
+.tmrep.cur .ar{background:#c81e63;color:#fff}
+.tmrep.skip .v{opacity:.5}
+/* main column */
+.tmmain{position:relative;z-index:1;display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0;padding:max(16px,env(safe-area-inset-top)) max(clamp(16px,3vw,36px),env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(16px,3vw,36px)}
+.tmtop{display:flex;align-items:center;gap:10px}
+#tmsidebtn,#tmsideclose{display:none;min-width:0}
+.tmsidehd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:14px}
+.tmwhere{flex:1;min-width:0;font-weight:600;font-size:17px;line-height:1.25}
+.tmwhere small{display:block;font-weight:500;font-size:14px;opacity:.7}
+.tmleft{text-align:right;font:700 28px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tmleft small{display:block;font:500 12px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
 .tmtb{display:flex;gap:8px}
-#tql{width:100%;margin-top:10px}#tql[hidden]{display:none}
-.tqrow{display:flex;align-items:baseline;justify-content:center;gap:8px;flex-wrap:wrap}
-#tqkg{font:700 clamp(56px,13vw,104px)/1 "Barlow Condensed",sans-serif}
-.tqu{font:600 22px Barlow,sans-serif;opacity:.8}
-#tqhint{font:600 20px Barlow,sans-serif;padding:4px 12px;border-radius:20px;background:rgba(255,255,255,.18);margin-left:8px}#tqhint:empty{display:none}
-#tqcv{display:block;width:100%;height:clamp(90px,16vh,150px);margin-top:8px}
-.tm.live #tmarm{font-size:clamp(30px,6vw,48px)}
-.tm.live #tmnum{font-size:clamp(64px,16vw,128px)}
-.tm.live #tmtgt{font-size:clamp(22px,4vw,32px)}
-.tm.live #tmup{margin-top:10px;padding:8px 18px}.tm.live #tmup b{font-size:clamp(28px,6vw,44px)}
-#tmres{display:grid;gap:6px;margin-top:16px;font-size:18px;text-align:left}#tmres:empty{display:none}#tmres b{font-weight:700}
+#tmend.sure{background:var(--hi);border-color:var(--hi)}
+.tmline{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}
+.tmline i{flex:var(--s) 1 0;min-width:1px;background:rgba(255,255,255,.12)}
+.tmline i.w{background:rgba(255,255,255,.3)}
+.tmline i.d{background:rgba(255,255,255,.75)}.tmline i.w.d{background:#ff5a95}
+.tmline i.cur{background:linear-gradient(90deg,#fff var(--p,0%),rgba(255,255,255,.22) var(--p,0%))}
+.tmhero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+.tmhero>div:first-child{min-width:0}
+#tmkind{font:600 clamp(16px,2vw,20px) Barlow,sans-serif;opacity:.85;min-height:1.3em}
+#tmarm{font:700 clamp(40px,6.5vw,72px)/1 "Barlow Condensed",sans-serif}
+#tmtgt{font:600 clamp(20px,2.6vw,28px)/1.2 Barlow,sans-serif;margin-top:4px}#tmtgt:empty{display:none}
+#tmnum{font:700 clamp(84px,13vw,170px)/.82 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;transition:color .2s}
+.tm.soon #tmnum{color:#ffb020;animation:soon 1s ease-in-out infinite}
+@keyframes soon{50%{opacity:.55}}
+.tm[data-ph=ready] #tmnum{opacity:.35}
+#tmnext{margin:0;font-size:18px;opacity:.9}#tmnext:empty{display:none}
+#tmnext b{font-weight:700}
+#tmres{display:grid;gap:6px;font-size:19px}#tmres:empty{display:none}#tmres b{font-weight:700}
+.tm:not(.live) .tmhero,.tm[data-ph=done] .tmhero{flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;flex-wrap:nowrap}
+.tm:not(.live) #tmnum,.tm[data-ph=done] #tmnum{font-size:clamp(120px,26vw,280px);order:3}
+.tm:not(.live) #tmnext{text-align:center}
+/* force stage */
+.tmstage{position:relative;flex:1;min-height:clamp(260px,46vh,900px);border-radius:20px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.09);transition:box-shadow .25s,border-color .25s}
+.tm:not(.live) .tmstage,.tm[data-ph=done] .tmstage{display:none}
+.tm[data-ph=work][data-zone=in] .tmstage{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok),0 0 60px -12px var(--ok)}
+.tm[data-ph=work][data-zone=high] .tmstage{border-color:var(--hi)}
+#tqcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tqread{position:absolute;left:64px;top:14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;pointer-events:none}
+#tqkg{font:700 clamp(64px,9vw,128px)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--z);text-shadow:0 0 36px var(--zg);transition:color .15s}
+.tqu{font:600 22px Barlow,sans-serif;opacity:.7}
+#tqhint{font:700 18px Barlow,sans-serif;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.14);transition:background .15s,color .15s}#tqhint:empty{display:none}
+.tm[data-zone=in] #tqhint,.tm[data-zone=low] #tqhint,.tm[data-zone=high] #tqhint{background:var(--z);color:#0e1013}
+/* controls */
+.tmbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.tm button.go{flex:1;max-width:560px;min-height:84px;font:700 clamp(28px,4vw,38px) "Barlow Condensed",sans-serif;letter-spacing:.02em;background:var(--ok);border-color:var(--ok);color:#06130c;animation:gopulse 1.5s ease-out infinite}
+.tm button.go small{display:block;font:600 15px Barlow,sans-serif;letter-spacing:0;opacity:.75}
+@keyframes gopulse{0%{box-shadow:0 0 0 0 rgba(34,208,127,.55)}75%,100%{box-shadow:0 0 0 22px rgba(34,208,127,0)}}
+.tm button.big{background:#fff;color:#101215;border-color:#fff}
+.tmscrim{display:none}
+@media (max-width:899px){
+ .tm{grid-template-columns:1fr}
+ .tmside{position:fixed;inset:0 auto 0 0;width:min(340px,86vw);z-index:3;background:#16191d;transform:translateX(-102%);transition:transform .25s;box-shadow:20px 0 60px rgba(0,0,0,.5)}
+ .tm.sideopen .tmside{transform:none}
+ .tm.sideopen .tmscrim{display:block;position:fixed;inset:0;z-index:2;background:rgba(0,0,0,.5)}
+ #tmsidebtn,#tmsideclose{display:inline-block}
+ .tmleft{font-size:22px}
+ .tmmain{gap:10px}
+ .tmstage{min-height:42vh}
+ .tqread{left:52px}
+}
+@media (max-width:599px){.tmtop{flex-wrap:wrap;row-gap:6px}.tmwhere{order:5;flex-basis:100%;font-size:15px}.tmwhere small{display:inline;margin-left:8px}.tmleft{flex:1}.tmtb button{min-width:0;padding:0 14px}}
+@media (max-height:560px) and (min-width:600px){#tmnum{font-size:clamp(60px,10vw,110px)}#tmarm{font-size:40px}.tmstage{min-height:200px}}
 </style>
-<div class="tm" id="tm" hidden role="dialog" aria-modal="true" aria-label="Session timer">
-  <div class="tmin">
-    <div class="tmtop"><span id="tmstep"></span><span class="tmtb"><button id="tmtare" hidden>Zero</button><button id="tmend">End</button></span></div>
-    <div class="tmmain" aria-live="polite"><div id="tmkind"></div><div id="tmarm"></div><div id="tmnum" class="num"></div><div id="tmtgt" class="num"></div><div id="tql" hidden><div class="tqrow"><span id="tqkg" class="num">0.0</span><span class="tqu">kg</span><span id="tqhint"></span></div><canvas id="tqcv"></canvas></div><div id="tmup" class="num"></div></div>
-    <div class="tmbar"><i id="tmfill"></i></div>
-    <div id="tmres"></div>
-    <p id="tmnext"></p>
+<div class="tm" id="tm" hidden role="dialog" aria-modal="true" aria-label="Session timer" data-ph="rest">
+  <aside class="tmside" id="tmside" aria-label="This session">
+    <div class="tmsidehd"><h2 id="tmtitle">Session</h2><button id="tmsideclose" aria-label="Close rep list">Close</button></div>
+    <p id="tmsub"></p>
+    <div class="tmarms" id="tmarms"></div>
+    <ol class="tmlist" id="tmlist"></ol>
+  </aside>
+  <div class="tmscrim" id="tmscrim"></div>
+  <div class="tmmain">
+    <div class="tmtop">
+      <button id="tmsidebtn" aria-controls="tmside" aria-expanded="false">Reps</button>
+      <div class="tmwhere"><span id="tmwhere"></span><small id="tmstep"></small></div>
+      <div class="tmleft"><span id="tmleft" class="num">0:00</span><small>left</small></div>
+      <span class="tmtb"><button id="tmtare" hidden>Zero</button><button id="tmend">End</button></span>
+    </div>
+    <div class="tmline" id="tmline" aria-hidden="true"></div>
+    <div class="tmhero" aria-live="polite">
+      <div><div id="tmkind"></div><div id="tmarm"></div><div id="tmtgt" class="num"></div><p id="tmnext"></p><div id="tmres"></div></div>
+      <div id="tmnum" class="num"></div>
+    </div>
+    <div class="tmstage" id="tql">
+      <canvas id="tqcv" aria-hidden="true"></canvas>
+      <div class="tqread"><span id="tqkg" class="num">0.0</span><span class="tqu">kg</span><span id="tqhint"></span></div>
+    </div>
     <div class="tmbtns" id="tmbtns"></div>
   </div>
 </div>
@@ -321,7 +411,7 @@ const PLAN=[
  {w:6,ph:'Block 2, intensity',pulls:6,sets:6,dur:7,pct:90},
  {w:7,ph:'Block 2, peak',pulls:6,sets:5,dur:5,pct:93},
  {w:8,ph:'Taper and final test',pulls:3,sets:3,dur:5,pct:93}];
-const SW=5,REST=180,BETWEEN=180,WREST=60,LIGHT_N=14,LIGHT_REST=20,GENERAL=10;
+const SW=10,REST=180,BETWEEN=180,WREST=60,LIGHT_N=14,LIGHT_REST=20,GENERAL=10;
 const RAMP=[{p:40,s:5},{p:60,s:5},{p:75,s:5},{p:85,s:3}];
 const ARMS=['R','L'],AN={R:'Right',L:'Left'};
 const TESTS={w1:{n:'Week 1 test',sub:'Sets your targets for Weeks 1–4'},w4:{n:'Week 4 retest',sub:'Sets your targets for Weeks 5–8'},w8:{n:'Week 8 final test',sub:'At least 4 days after your last heavy session'}};
@@ -433,8 +523,8 @@ function renderDay(){const p=PLAN[sel-1],sl=weekState(sel),dy=sl[selS]||sl[0],da
   box=has?`<div class="tgrow">${ARMS.map(a=>`<div><small>Hold ${AN[a].toLowerCase()}</small><b>${tg[a]}<i class="tol">${tg.tol}</i></b></div>`).join('')}</div>
    <p>${p.pct}% of your ${baseName(sel,'R')} (${kg(mx.R)} kg right, ${kg(mx.L)} kg left)${notes.length?'. Adjusted: '+esc(notes.join('; ')):''}.</p>`
    :`<div class="tgrow"><div><small>Hold target</small><b>${p.pct}% of max</b></div></div>`;
-  steps=warm+`<li><span><b>Max pulls: ${p.pulls} × 5 s per arm</b>All-out effort. Right arm, then left straight away, then rest 3 min.<span class="x">Stop early if two pulls in a row fall under 95% of today's best.</span></span></li>
-  <li><span><b>Holds: ${p.sets} × ${p.dur} s per arm at ${hp} of your test max</b>Pull up to the ${has?'kg target above':'target'} and stay on the line (±3%). Right, then left straight away, then rest 3 min.</span></li>
+  steps=warm+`<li><span><b>Max pulls: ${p.pulls} × 5 s per arm</b>All-out effort. Right arm, then left, then rest 3 min.<span class="x">Stop early if two pulls in a row fall under 95% of today's best.</span></span></li>
+  <li><span><b>Holds: ${p.sets} × ${p.dur} s per arm at ${hp} of your test max</b>Pull up to the ${has?'kg target above':'target'} and stay on the line (±3%). Right, then left, then rest 3 min.</span></li>
   <li><span><b>Log it</b>Your best max pull, the hold load and whether the holds stayed on target.</span></li>`;
   btn=`<button class="pri" data-act="heavy">Log this session</button>`}
  else if(dy.t==='light'){title=dy.opt?'Light session (optional)':'Light session';lede=`About ${mins} min`;
@@ -446,7 +536,7 @@ function renderDay(){const p=PLAN[sel-1],sl=weekState(sel),dy=sl[selS]||sl[0],da
  else if(dy.t==='test'){const tt=TESTS[dy.k];title=tt.n;lede=`${tt.sub} · about ${mins} min`;
   const prev=dy.k==='w4'?'w1':dy.k==='w8'?'w4':null,pv=prev&&hasT(prev)?T(prev):(dy.k==='w8'&&hasT('w1')?T('w1'):null);
   if(pv){const pn=prev&&hasT(prev)?TESTS[prev].n:TESTS.w1.n;box=`<div class="tgrow">${ARMS.map(a=>`<div><small>${pn}, ${AN[a].toLowerCase()}</small><b>${kg(num(pv['p'+a]))} kg</b></div>`).join('')}</div><p>The number to beat.</p>`}
-  steps=warm+`<li><span><b>3 max pulls × 5 s per arm</b>Half crimp, same position as always. Right, then left straight away, then rest 3 min.</span></li>
+  steps=warm+`<li><span><b>3 max pulls × 5 s per arm</b>Half crimp, same position as always. Right, then left, then rest 3 min.</span></li>
   <li><span><b>Write down the results</b>Best peak and 5-second average for each arm, and your bodyweight.</span></li>`;
   btn=`<button class="pri" data-act="test" data-k="${dy.k}">Enter test results</button>`}
  if(done)btn=btn.replace('class="pri" ','')+'<span class="donebadge">Done ✓</span>';
@@ -479,7 +569,7 @@ function renderFlow(dy){const date=slotDate(dy),bs=blocks(dy,$('#warmon').checke
   <div class="chain">${ARMS.map(a=>`<div class="ch work"><b>${AN[a]} arm</b><span class="num">${sub(a)}</span></div>`).join('')}<div class="ch rest"><b>Rest</b><span>${fmtS(b.rest)}</span></div><div class="xn">× ${b.n}</div></div>
   <div class="scale" aria-hidden="true">${segs}</div></div>`}).join('');
  tot+=(bs.length-1)*BETWEEN;
- $('#flow').innerHTML=html+`<p class="scap">Bars are to scale, with work in red. Switch hands straight away (the timer allows ${SW} s), then rest. The main work is ${wk} s in about ${Math.round(tot/60)} min.</p>`}
+ $('#flow').innerHTML=html+`<p class="scap">Bars are to scale, with work in red. Switch hands (the timer allows ${SW} s), then rest. Each rep waits for you to press Start. The main work is ${wk} s in about ${Math.round(tot/60)} min.</p>`}
 
 // ---------- timer ----------
 function buildSeq(dy){const date=slotDate(dy),bs=blocks(dy,$('#warmon').checked),tg=targets(dy,date),seq=[{k:'rest',s:10,lab:'Get ready',sub:dy.t==='light'?'':($('#warmon').checked?'General warm-up done?':'')}];
@@ -490,8 +580,8 @@ function buildSeq(dy){const date=slotDate(dy),bs=blocks(dy,$('#warmon').checked)
     if(b.warm){const r=RAMP[i];s=r.s;kind=`Warm-up · ${r.p}%`;t=m!=null?`Pull to ${kg(m*r.p/100)} kg`:`About ${r.p}% effort`;tk=m!=null?m*r.p/100:null;tol=.1;rk='warm'}
     else{s=b.work;kind=`${b.name} · round ${i+1} of ${rounds}`;t=b.tg?`Hold ${tg[a]} ${tg.tol}`:(m!=null?`All-out · test best ${kg(m)} kg`:'All-out pull');
      if(b.tg){tol=dy.t==='light'?.1:.03;rk=dy.t==='light'?'light':'hold';if(dy.t==='light')tk=m!=null?m*.45:null;else{const n=nextLoad(sel,a,date);tk=n?n.v:null}}else rk=dy.t==='test'?'test':'max'}
-    seq.push({k:'work',s,lab:AN[a]+' arm',sub:kind,tgt:t,warm:!!b.warm,arm:a,rk,tk,tol,best:rk==='max'||rk==='test'?m:null});
-    if(!ai)seq.push({k:'rest',s:SW,lab:'Switch to left',sub:'Straight away',sw:1})});
+    seq.push({k:'work',s,lab:AN[a]+' arm',sub:kind,tgt:t,warm:!!b.warm,arm:a,rk,tk,tol,best:rk==='max'||rk==='test'?m:null,blk:b.name,rd:i+1,rds:rounds,pc:b.warm?RAMP[i].p:null});
+    if(!ai)seq.push({k:'rest',s:SW,lab:'Switch to left',sub:'Shake out, then set up your left hand',sw:1})});
    if(i<rounds-1)seq.push({k:'rest',s:b.rest,lab:'Rest',sub:''})}});return seq}
 let TM=null,AC=null,WL=null;
 // ---------- Tindeq Progressor (Web Bluetooth) ----------
@@ -502,7 +592,7 @@ const DEMO=/[?&]demo\b/.test(location.search);
 const TQ={on:false,busy:false,dev:null,tx:null,kg:0,mv:null,low:false,fake:null,rec:null,last:null,lastWork:null,tries:0};
 function tqMsg(t){const m=$('#tqmsg');m.textContent=t||'';m.hidden=!t}
 async function tqCmd(b){if(TQ.fake)return;if(!TQ.tx)return;try{await (TQ.tx.writeValueWithoutResponse?TQ.tx.writeValueWithoutResponse(new Uint8Array([b])):TQ.tx.writeValue(new Uint8Array([b])))}catch(e){try{await TQ.tx.writeValue(new Uint8Array([b]))}catch(e2){}}}
-function tqSample(w){TQ.kg=w;TQ.at=performance.now();if(TQ.rec){TQ.rec.pts.push([performance.now()-TQ.rec.t0,w])}}
+function tqSample(w){TQ.kg=w;TQ.at=performance.now();if(TQ.rec){TQ.rec.pts.push([performance.now()-TQ.rec.t0,w])}else if(TM&&TM.wait)tmAutoStart(w)}
 function tqData(e){const v=e.target.value;if(!v||v.byteLength<2)return;const k=v.getUint8(0),n=v.getUint8(1);
  if(k===1){for(let o=2;o+8<=Math.min(v.byteLength,2+n);o+=8){const w=v.getFloat32(o,true);if(!isNaN(w))tqSample(w)}}
  else if(k===0&&n>=4&&TQ.wantBat){TQ.wantBat=false;TQ.mv=v.getUint32(2,true);tqUI()}
@@ -527,7 +617,7 @@ async function tqTare(){if(TQ.fake){TQ.fakeOff=0;return}if(!TQ.on||TQ.taring)ret
 // Watchdog: if samples stop arriving while connected, ask the Progressor to stream again.
 setInterval(()=>{if(TQ.on&&!TQ.fake&&!TQ.taring&&TQ.tx&&performance.now()-(TQ.at||0)>1500){TQ.at=performance.now();tqCmd(0x65)}},500);
 // simulated device for ?demo: follows the timer so the screens can be checked without hardware
-function tqFake(){let w=(Math.random()-.5)*.15;if(TM&&!TM.paused){const ph=TM.seq[TM.i];if(ph.k==='work'){const t=ph.s-(TM.end-Date.now())/1000,goal=ph.tk!=null?ph.tk*(1+(Math.random()-.5)*.03):(ph.best||35)*1.02,ramp=Math.min(1,t/.45);
+function tqFake(){let w=(Math.random()-.5)*.15;if(TM&&!TM.done&&!TM.paused&&!TM.wait){const ph=TM.seq[TM.i];if(ph.k==='work'){const t=ph.s-(TM.end-Date.now())/1000,goal=ph.tk!=null?ph.tk*(1+(Math.random()-.5)*.03):(ph.best||35)*1.02,ramp=Math.min(1,t/.45);
  w=goal*ramp*(1+Math.sin(t*5)*.012)+(Math.random()-.5)*.4;if(ph.rk==='hold'&&ph.arm==='L'&&t>ph.s-2)w*=.96}}for(let i=0;i<2;i++)tqSample(w)}
 function tqUI(){const b=$('#tqbtn'),lab=$('#tqlab'),bat=tqBat();
  b.textContent=TQ.busy?'Connecting…':TQ.on?'Disconnect':'Connect';b.classList.toggle('on',TQ.on);b.disabled=TQ.busy;$('#tqtare').hidden=!TQ.on;$('#tmtare').hidden=!TQ.on;
@@ -541,38 +631,141 @@ function recEnd(){const r=TQ.rec;TQ.rec=null;if(!r||!r.pts.length)return null;co
  const tail=pts.filter(p=>p[0]>ph.s*1000-1000).map(p=>p[1]),last1=tail.length?tail.reduce((a,b)=>a+b,0)/tail.length:mean;
  const inb=ph.tk?steady.filter(v=>Math.abs(v-ph.tk)<=ph.tk*ph.tol).length/Math.max(1,steady.length):null;
  const all=ks.reduce((a,b)=>a+b,0)/ks.length;
- const res={arm:ph.arm,rk:ph.rk,tk:ph.tk,tol:ph.tol,peak,mean,last1,avg:all,inb,pts};TQ.lastWork=res;if(TM)TM.res.push(res);return res}
+ const res={arm:ph.arm,rk:ph.rk,tk:ph.tk,tol:ph.tol,best:ph.best,dur:ph.s,peak,mean,last1,avg:all,inb,pts};TQ.lastWork=res;if(TM)TM.res.push(res);return res}
 function resLine(r){if(!r)return'';if(r.rk==='max'||r.rk==='test')return `${AN[r.arm]}: peak ${kg(r.peak)} kg`;return `${AN[r.arm]}: ${kg(r.mean)} kg average${r.inb!=null?` · ${Math.round(r.inb*100)}% on target`:''}`}
-// live drawing
+// ---------- live force stage ----------
+const ZC={in:'#22d07f',low:'#ffb020',high:'#ff4d5e',idle:'#f5f4f0'};
+function zoneOf(v,ph){if(!ph||v<.5)return'idle';if(ph.tk){const d=(v-ph.tk)/ph.tk;return Math.abs(d)<=ph.tol?'in':d<0?'low':'high'}if(ph.best)return v>=ph.best*.95?'in':'low';return'idle'}
 let tqRaf=0;
 function tqDraw(){tqRaf=requestAnimationFrame(tqDraw);const hd=$('#tqhd');if(hd)hd.textContent=kg(TQ.kg)+' kg';
- if(!TM||$('#tm').hidden||!TQ.on){$('#tql').hidden=true;return}$('#tql').hidden=false;
- const ph=TM.seq[TM.i],work=ph.k==='work',cv=$('#tqcv'),W=cv.clientWidth,H=cv.clientHeight;$('#tqkg').textContent=kg(TQ.kg);
- let hint='';if(work&&ph.tk){const d=(TQ.kg-ph.tk)/ph.tk;hint=TQ.kg<.5?'':Math.abs(d)<=ph.tol?'On target':d<0?'Pull harder ▲':'Ease off ▼'}
- else if(work&&TQ.rec&&TQ.rec.pts.length){hint='Peak '+kg(Math.max(...TQ.rec.pts.map(p=>p[1])))+' kg'}
- else if(!work&&TQ.lastWork)hint='Last rep · '+resLine(TQ.lastWork).replace(/^(Right|Left): /,'');
- $('#tqhint').textContent=hint;
- if(!W||!H)return;const dpr=window.devicePixelRatio||1;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ if(!TM||TM.done||$('#tm').hidden||!TQ.on)return;
+ const ph=TM.seq[TM.i],pull=ph.k==='work'&&!TM.wait,last=TQ.lastWork,ref=ph.k==='work'?ph:last;
+ const z=pull?zoneOf(TQ.kg,ph):'idle';if($('#tm').dataset.zone!==z)$('#tm').dataset.zone=z;
+ $('#tqkg').textContent=kg(Math.abs(TQ.kg)<.25?0:TQ.kg);
+ let hint='';
+ if(TM.wait)hint=TQ.kg>.5&&TM.armed===false?'Let go to arm the start':'Pull to start';
+ else if(pull&&ph.tk)hint=TQ.kg<.5?'Pull':z==='in'?'On target':z==='low'?'Pull harder ▲':'Ease off ▼';
+ else if(pull&&TQ.rec&&TQ.rec.pts.length){const pk=Math.max(...TQ.rec.pts.map(p=>p[1]));hint=ph.best&&pk>ph.best?'New best · '+kg(pk)+' kg':'Peak '+kg(pk)+' kg'}
+ else if(!pull&&last)hint='Last rep · '+resLine(last).replace(/^(Right|Left): /,'');
+ if($('#tqhint').textContent!==hint)$('#tqhint').textContent=hint;
+ drawStage(ph,pull,ref)}
+function drawStage(ph,pull,ref){const cv=$('#tqcv'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+ const dpr=window.devicePixelRatio||1;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
- const src=work?(TQ.rec||{pts:[]}):(TQ.lastWork||{pts:[]}),sph=work?ph:(TQ.lastWork||{}),dur=(work?ph.s:((TQ.lastWork&&TQ.lastWork.pts.length?TQ.lastWork.pts.at(-1)[0]/1000:5)))*1000+400;
- const tk=work?ph.tk:sph.tk,tol=work?ph.tol:sph.tol,best=work?ph.best:null,pts=src.pts||[];
- const top=Math.max(10,(tk||0)*1.35,(best||0)*1.15,...pts.map(p=>p[1]*1.1),work?TQ.kg*1.1:0),y=v=>H-4-(H-8)*Math.max(0,v)/top,x=t=>W*t/dur;
- c.fillStyle='rgba(255,255,255,.08)';c.fillRect(0,0,W,H);
- if(tk){c.fillStyle='rgba(255,255,255,.22)';c.fillRect(0,y(tk*(1+tol)),W,y(tk*(1-tol))-y(tk*(1+tol)));c.strokeStyle='rgba(255,255,255,.7)';c.setLineDash([6,5]);c.beginPath();c.moveTo(0,y(tk));c.lineTo(W,y(tk));c.stroke();c.setLineDash([])}
- if(best){c.strokeStyle='rgba(255,255,255,.6)';c.setLineDash([3,5]);c.beginPath();c.moveTo(0,y(best));c.lineTo(W,y(best));c.stroke();c.setLineDash([]);c.fillStyle='rgba(255,255,255,.8)';c.font='13px Barlow,sans-serif';c.fillText('test best '+kg(best),6,y(best)-5)}
- if(pts.length>1){c.strokeStyle=work?'#fff':'rgba(255,255,255,.55)';c.lineWidth=3;c.lineJoin='round';c.beginPath();pts.forEach((p,i)=>i?c.lineTo(x(p[0]),y(p[1])):c.moveTo(x(p[0]),y(p[1])));c.stroke();c.lineWidth=1}}
+ const narrow=W<520,L=narrow?40:52,MW=narrow?34:56,R=W-MW-14,T=Math.min(140,H*.3),B=H-28;
+ const pts=pull?(TQ.rec?TQ.rec.pts:[]):ph.k==='work'?[]:(TQ.lastWork?TQ.lastWork.pts:[]);
+ const dur=(ph.k==='work'?ph.s:(TQ.lastWork?TQ.lastWork.dur||5:5))*1000+300;
+ const tk=ref&&ref.tk,tol=ref&&ref.tol||0,best=ref&&ref.best;
+ let mx=0;for(const p of pts)if(p[1]>mx)mx=p[1];
+ let top=Math.max(10,(tk||0)*1.4,(best||0)*1.2,mx*1.12,TQ.kg*1.12);const step=top>80?20:top>40?10:5;top=Math.ceil(top/step)*step;
+ const y=v=>B-(B-T)*Math.max(0,Math.min(v,top))/top,x=t=>L+(R-L)*Math.min(1,t/dur);
+ c.font='600 12px Barlow,sans-serif';c.textBaseline='middle';
+ for(let v=0;v<=top;v+=step){c.strokeStyle='rgba(255,255,255,.07)';c.lineWidth=1;c.beginPath();c.moveTo(L,y(v));c.lineTo(R,y(v));c.stroke();c.fillStyle='rgba(255,255,255,.45)';c.textAlign='right';c.fillText(v,L-8,y(v))}
+ c.textAlign='left';
+ for(let s=0;s<=dur/1000;s++){c.fillStyle='rgba(255,255,255,.3)';c.fillRect(x(s*1000)-.5,B+4,1,s%5?4:8)}
+ const zNow=pull?zoneOf(TQ.kg,ph):'idle';
+ if(tk){const y1=y(tk*(1+tol)),y2=y(tk*(1-tol));const g=c.createLinearGradient(0,y1,0,y2);const a=zNow==='in'?.34:.18;
+  g.addColorStop(0,`rgba(34,208,127,${a*.6})`);g.addColorStop(.5,`rgba(34,208,127,${a})`);g.addColorStop(1,`rgba(34,208,127,${a*.6})`);
+  c.fillStyle=g;c.fillRect(L,y1,R-L,Math.max(3,y2-y1));c.strokeStyle='rgba(34,208,127,.75)';c.lineWidth=1;c.beginPath();c.moveTo(L,y1);c.lineTo(R,y1);c.moveTo(L,y2);c.lineTo(R,y2);c.stroke();
+  c.setLineDash([8,6]);c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=1.5;c.beginPath();c.moveTo(L,y(tk));c.lineTo(R,y(tk));c.stroke();c.setLineDash([]);
+  c.fillStyle='rgba(255,255,255,.9)';c.textAlign='right';c.font='700 14px Barlow,sans-serif';c.fillText('target '+kg(tk)+' kg',R-8,y1-12);c.textAlign='left'}
+ if(best){c.setLineDash([3,6]);c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=1.5;c.beginPath();c.moveTo(L,y(best));c.lineTo(R,y(best));c.stroke();c.setLineDash([]);
+  c.fillStyle='rgba(255,255,255,.75)';c.textAlign='right';c.font='600 13px Barlow,sans-serif';c.fillText('test best '+kg(best),R-8,y(best)-11);c.textAlign='left'}
+ if(pts.length>1){c.globalAlpha=pull?1:.55;
+  const fg=c.createLinearGradient(0,T,0,B);fg.addColorStop(0,'rgba(255,255,255,.16)');fg.addColorStop(1,'rgba(255,255,255,0)');
+  c.beginPath();c.moveTo(x(pts[0][0]),B);for(const p of pts)c.lineTo(x(p[0]),y(p[1]));c.lineTo(x(pts.at(-1)[0]),B);c.closePath();c.fillStyle=fg;c.fill();
+  c.lineWidth=4;c.lineJoin='round';c.lineCap='round';c.shadowBlur=14;
+  let i=0;while(i<pts.length-1){const zz=zoneOf(pts[i+1][1],ref);c.strokeStyle=c.shadowColor=ZC[zz];c.beginPath();c.moveTo(x(pts[i][0]),y(pts[i][1]));
+   while(i<pts.length-1&&zoneOf(pts[i+1][1],ref)===zz){i++;c.lineTo(x(pts[i][0]),y(pts[i][1]))}c.stroke()}
+  c.shadowBlur=0;
+  if(pull){const p=pts.at(-1),col=ZC[zNow];c.fillStyle=col;c.shadowColor=col;c.shadowBlur=24;c.beginPath();c.arc(x(p[0]),y(p[1]),7,0,7);c.fill();c.shadowBlur=0}
+  c.globalAlpha=1}
+ // vertical meter
+ const mx0=W-MW+(narrow?6:14),mw=narrow?16:24,col=ZC[zNow];
+ c.fillStyle='rgba(255,255,255,.1)';rr(c,mx0,T,mw,B-T,mw/2);c.fill();
+ if(tk){c.fillStyle='rgba(34,208,127,.45)';c.fillRect(mx0-4,y(tk*(1+tol)),mw+8,Math.max(3,y(tk*(1-tol))-y(tk*(1+tol))))}
+ const yk=y(TQ.kg);if(TQ.kg>.2){const g=c.createLinearGradient(0,B,0,yk);g.addColorStop(0,col+'55');g.addColorStop(1,col);c.fillStyle=g;c.shadowColor=col;c.shadowBlur=zNow==='in'?28:12;rr(c,mx0,yk,mw,B-yk,mw/2);c.fill();c.shadowBlur=0}}
+function rr(c,x,y,w,h,r){r=Math.min(r,w/2,Math.max(0,h)/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 
-function beep(f,d){try{if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(.22,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
-const tmBtns=()=>{$('#tmbtns').innerHTML='<button id="tmpause">Pause</button><button id="tmskip">Skip</button>'};
-function tmShow(){const ph=TM.seq[TM.i],nx=TM.seq.slice(TM.i+1).find(x=>x.k==='work'),main=TM.seq.filter(x=>x.k==='work'&&!x.warm),done=TM.seq.slice(0,TM.i).filter(x=>x.k==='work'&&!x.warm).length;
- const pre=ph.k==='rest'&&nx;$('#tm').className='tm '+ph.k+(TQ.on?' live':'');$('#tmkind').textContent=ph.sub||'';$('#tmarm').textContent=ph.lab;$('#tmtgt').textContent=ph.k==='work'?ph.tgt:'';
- $('#tmup').innerHTML=pre?`<small>Next: ${esc(nx.lab.toLowerCase())} · ${nx.s} s</small><b>${esc(nx.tgt)}</b>`:'';
- $('#tmstep').textContent=ph.warm?'Warm-up':ph.k==='work'?`Effort ${done+1} of ${main.length}`:`${done} of ${main.length} done`;
- $('#tmnext').textContent=pre?'':nx?`Next: ${nx.lab.toLowerCase()} · ${nx.s} s · ${nx.tgt.charAt(0).toLowerCase()+nx.tgt.slice(1)}`:'Last one';tmTime()}
-function tmTime(){const ph=TM.seq[TM.i],left=TM.paused?TM.left:Math.max(0,(TM.end-Date.now())/1000);$('#tmnum').textContent=fmtC(Math.ceil(left));$('#tmfill').style.width=Math.min(100,100-left/ph.s*100)+'%'}
-function tmTick(){if(!TM||TM.paused)return;const left=Math.ceil((TM.end-Date.now())/1000);if(left<=0){tmNext();return}
- if(left!==TM.last){TM.last=left;const ph=TM.seq[TM.i];if(left<=3&&(ph.k==='rest'||ph.s>=8))beep(520,.09)}tmTime()}
-function tmNext(){if(TM.seq[TM.i].k==='work')recEnd();TM.i++;if(TM.i>=TM.seq.length){tmFinish();return}const ph=TM.seq[TM.i];TM.end=Date.now()+ph.s*1000;TM.last=null;if(ph.k==='work')recStart(ph);beep(ph.k==='work'?880:330,ph.k==='work'?.3:.45);tmShow()}
+// ---------- guided timer ----------
+function beep(f,d,at=0,vol=.22){try{if(!AC)return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const fmtM=s=>{s=Math.max(0,Math.round(s));return s>=3600?Math.floor(s/3600)+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60):Math.floor(s/60)+':'+pad(s%60)};
+const mainWork=()=>TM.seq.filter(x=>x.k==='work'&&!x.warm);
+const nextWork=()=>{for(let j=TM.i;j<TM.seq.length;j++)if(TM.seq[j].k==='work')return TM.seq[j];return null};
+function tmLeft(){const ph=TM.seq[TM.i];let s=TM.wait?ph.s:TM.paused?TM.left:Math.max(0,(TM.end-Date.now())/1000);for(let j=TM.i+1;j<TM.seq.length;j++)s+=TM.seq[j].s;return s}
+function tmBtns(){const ph=TM.seq[TM.i];
+ if(TM.wait){$('#tmbtns').innerHTML=`<button class="go" id="tmgo">Start ${esc(ph.lab.toLowerCase())}<small>${TQ.on&&TM.auto?'or just start pulling · ':''}Space or Enter</small></button><button id="tmskip">Skip rep</button>`;$('#tmgo').focus()}
+ else if(ph.k==='work')$('#tmbtns').innerHTML=`<button id="tmredo">Redo rep</button><button id="tmskip">End rep</button>`;
+ else $('#tmbtns').innerHTML=`<button id="tmpause">${TM.paused?'Resume':'Pause'}</button><button id="tmskip">Skip rest</button>`}
+function tmRedo(){if(!TM||TM.wait||TM.done||TM.seq[TM.i].k!=='work')return;TQ.rec=null;TM.wait=true;TM.waitAt=Date.now();TM.armed=!(TQ.on&&TQ.kg>3);tmShow()}
+function tmBuild(dy){const blkOf=p=>p.blk;let html='',cur=null;
+ TM.seq.forEach((p,j)=>{if(p.k!=='work')return;if(p.blk!==cur){cur=p.blk;html+=`<li class="tmblk">${esc(p.blk)}</li>`}
+  const t=p.warm?`${p.pc}% pull`:`Round ${p.rd} of ${p.rds}`,tg=p.tk!=null?(p.rk==='hold'||p.rk==='light'?'hold ':'')+kg(p.tk)+' kg':p.best?'all-out · best '+kg(p.best):'all-out';
+  html+=`<li class="tmrep todo" data-j="${j}"><span class="ar">${p.arm}</span><span class="t">${t}<small>${esc(tg)}</small></span><span class="v"></span><span class="c" hidden></span></li>`});
+ $('#tmlist').innerHTML=html;
+ $('#tmline').innerHTML=TM.seq.map(p=>`<i class="${p.k==='work'?'w':''}" style="--s:${Math.max(2,p.s)}"></i>`).join('');
+ $('#tmtitle').textContent=dy.t==='test'?`Week ${String(dy.k).replace(/\D/g,'')} test`:TAG[dy.t]+' session';
+ $('#tmsub').textContent=`Week ${sel} · ${mainWork().length} efforts · about ${Math.round(tmLeft()/60)} min`;tmArms()}
+function tmArms(){const res=TM?TM.res:[];$('#tmarms').innerHTML=ARMS.map(a=>{const mine=res.filter(r=>r.arm===a&&r.rk!=='warm'),mx=mine.filter(r=>r.rk==='max'||r.rk==='test'),hd=mine.filter(r=>r.rk==='hold'||r.rk==='light');
+ let big='–',sm=res.some(r=>r.arm===a)?'warm-ups done':'no reps yet';if(hd.length){big=kg(hd.reduce((s,r)=>s+r.mean,0)/hd.length);const ib=hd.filter(r=>r.inb!=null);sm='hold avg'+(ib.length?` · ${Math.round(ib.reduce((s,r)=>s+r.inb,0)/ib.length*100)}% on target`:'')}
+ else if(mx.length){big=kg(Math.max(...mx.map(r=>r.peak)));sm='best pull'}
+ return `<div><small>${AN[a]}</small><b>${big}</b><span>${sm}</span></div>`}).join('')}
+function spark(r){const W=100,H=24,d=(r.dur||5)*1000,top=Math.max(r.peak,(r.tk||0)*(1+(r.tol||0)),(r.best||0))*1.1||1,X=t=>(t/d*W).toFixed(1),Y=v=>(H-1-(H-2)*Math.max(0,v)/top).toFixed(1);
+ const step=Math.max(1,Math.floor(r.pts.length/80)),pl=r.pts.filter((p,i)=>i%step===0).map(p=>X(p[0])+','+Y(p[1])).join(' ');
+ const band=r.tk?`<rect x="0" y="${Y(r.tk*(1+r.tol))}" width="${W}" height="${Math.max(1,Y(r.tk*(1-r.tol))-Y(r.tk*(1+r.tol)))}" fill="rgba(34,208,127,.3)"/>`:'';
+ return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${band}<polyline points="${pl}" fill="none" stroke="#fff" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
+function tmMark(j,r,skipped){const li=$(`#tmlist [data-j="${j}"]`);if(!li)return;li.classList.remove('todo','cur');li.classList.add('done');if(skipped)li.classList.add('skip');
+ const v=li.querySelector('.v'),c=li.querySelector('.c');li.querySelector('svg')?.remove();
+ if(skipped){v.textContent='skipped';v.style.fontSize='14px';return}
+ if(!r){v.textContent='✓';return}
+ const max=r.rk==='max'||r.rk==='test';v.textContent=kg(max||!r.tk?r.peak:r.mean)+' kg';
+ let txt='',cls='';
+ if(r.inb!=null&&!max){txt=Math.round(r.inb*100)+'%';cls=r.inb>=.75?'ok':r.inb>=.45?'lo':'hi'}
+ else if(max&&r.best){const q=r.peak/r.best;txt=Math.round(q*100)+'% of best';cls=q>=.95?'ok':q>=.9?'lo':'hi'}
+ else if(max)txt='peak';
+ c.hidden=!txt;c.textContent=txt;c.className='c '+cls;
+ if(r.pts.length>3)li.insertAdjacentHTML('beforeend',spark(r));tmArms()}
+function tmShow(){const ph=TM.seq[TM.i],nx=nextWork(),main=mainWork(),done=TM.seq.slice(0,TM.i).filter(x=>x.k==='work'&&!x.warm).length,el=$('#tm');
+ const st=TM.wait?'ready':ph.k;el.dataset.ph=st;el.classList.toggle('live',TQ.on);el.classList.remove('soon');if(!TQ.on||ph.k!=='work'||TM.wait)el.dataset.zone='idle';
+ const w=nx||ph;$('#tmwhere').textContent=w.warm?'Warm-up pulls':`${w.blk} · round ${w.rd} of ${w.rds}`;
+ $('#tmstep').textContent=ph.k==='work'&&!ph.warm?`Effort ${done+1} of ${main.length}`:`${done} of ${main.length} efforts done`;
+ if(TM.wait){$('#tmkind').textContent='Ready when you are';$('#tmarm').textContent=ph.lab;$('#tmtgt').textContent=ph.tgt;$('#tmnext').textContent=''}
+ else if(ph.k==='work'){$('#tmkind').textContent=ph.sub;$('#tmarm').textContent=ph.lab;$('#tmtgt').textContent=ph.tgt;$('#tmnext').textContent=''}
+ else{$('#tmkind').textContent=ph.sub||'';$('#tmarm').textContent=ph.lab;$('#tmtgt').textContent='';
+  $('#tmnext').innerHTML=nx?`Next: <b>${esc(nx.lab.toLowerCase())}</b> · ${nx.s} s · ${esc(nx.tgt.charAt(0).toLowerCase()+nx.tgt.slice(1))}`:'Last one'}
+ document.querySelectorAll('#tmlist .cur').forEach(e=>e.classList.remove('cur'));
+ const jw=TM.seq.indexOf(w),li=$(`#tmlist [data-j="${jw}"]`);if(li&&!li.classList.contains('done')){li.classList.add('cur');li.scrollIntoView({block:'nearest',behavior:'smooth'})}
+ [...$('#tmline').children].forEach((e,j)=>{e.classList.toggle('d',j<TM.i);e.classList.toggle('cur',j===TM.i);if(j!==TM.i)e.style.removeProperty('--p')});
+ tmBtns();tmTime()}
+function tmTime(){if(!TM)return;const ph=TM.seq[TM.i],left=TM.wait?ph.s:TM.paused?TM.left:Math.max(0,(TM.end-Date.now())/1000);
+ $('#tmnum').textContent=fmtC(Math.ceil(left));$('#tmleft').textContent=fmtM(tmLeft());
+ const cur=$('#tmline').children[TM.i];if(cur)cur.style.setProperty('--p',(TM.wait?0:Math.min(100,100-left/ph.s*100))+'%');
+ if(TM.wait){const w=Math.floor((Date.now()-TM.waitAt)/1000);$('#tmkind').textContent=w>=5?`Ready when you are · waiting ${fmtM(w)}`:'Ready when you are'}}
+function tmTick(){if(!TM||TM.paused||TM.wait)return tmTime();const ph=TM.seq[TM.i],left=Math.ceil((TM.end-Date.now())/1000);if(left<=0){tmNext();return}
+ if(left!==TM.last){TM.last=left;
+  if(ph.k==='rest'&&left===10&&ph.s>12){beep(660,.16,0,.3);beep(880,.16,.2,.3);beep(1100,.22,.4,.3);buzz([150,90,150]);$('#tm').classList.add('soon')}
+  if(left<=3&&(ph.k==='rest'||ph.s>=8))beep(ph.k==='rest'?520:440,.09)}
+ tmTime()}
+function tmGo(){if(!TM||!TM.wait)return;const ph=TM.seq[TM.i];TM.wait=false;TM.end=Date.now()+ph.s*1000;TM.last=null;recStart(ph);beep(880,.3);buzz(80);tmShow()}
+function tmLeave(skipped){const j=TM.i,ph=TM.seq[j];if(ph.k!=='work')return;if(skipped||TM.wait){TQ.rec=null;tmMark(j,null,true);return}const r=recEnd();tmMark(j,r)}
+function tmNext(skipped){tmLeave(skipped);TM.i++;TM.wait=false;TM.paused=false;if(TM.i>=TM.seq.length){tmFinish();return}const ph=TM.seq[TM.i];TM.last=null;
+ if(ph.k==='work'){TM.wait=true;TM.waitAt=Date.now();TM.armed=!(TQ.on&&TQ.kg>3);beep(740,.14);beep(990,.22,.16)}
+ else{TM.end=Date.now()+ph.s*1000;if(TM.i>0&&TM.seq[TM.i-1].k==='work')beep(330,.45)}
+ tmShow()}
+function tmAutoStart(w){if(!TM||!TM.wait||TM.paused||!TM.auto)return;const ph=TM.seq[TM.i],thr=Math.max(3,(ph.tk||ph.best||16)*.25);if(w<thr*.5)TM.armed=true;else if(TM.armed&&w>=thr)tmGo()}
+function tmFinish(){clearInterval(TM.iv);beep(784,.18);beep(988,.18,.2);beep(1319,.5,.4);const t=TM.t,sm=TM.res.length?summarise(t,TM.res):null;TMR=sm&&sm.out;
+ const el=$('#tm');el.dataset.ph='done';el.dataset.zone='idle';el.classList.remove('soon');[...$('#tmline').children].forEach(e=>{e.classList.add('d');e.classList.remove('cur')});
+ $('#tmkind').textContent='';$('#tmarm').textContent='Session done';$('#tmnum').textContent='✓';$('#tmtgt').textContent='';$('#tmnext').textContent='';$('#tmres').innerHTML=sm?sm.html:'';$('#tmleft').textContent='0:00';
+ $('#tmstep').textContent=`${mainWork().length} of ${mainWork().length} efforts`;$('#tmend').hidden=true;$('#tmtare').hidden=true;TM.done=true;
+ $('#tmbtns').innerHTML=`<button class="big" id="tmlog">${t==='test'?'Enter test results':'Log this session'}</button><button id="tmclose">Close</button>`;$('#tmlog').focus()}
+function tmClose(){if(TM)clearInterval(TM.iv);TM=null;TQ.rec=null;$('#tmres').innerHTML='';$('#tm').hidden=true;$('#tm').classList.remove('sideopen','soon');document.body.style.overflow='';try{WL&&WL.release()}catch(e){}WL=null;$('#go').focus()}
+let endSure=0;
+function tmEnd(){if(!TM||TM.done)return tmClose();if(!TM.res.length&&TM.i<2)return tmClose();const b=$('#tmend');
+ if(endSure){clearTimeout(endSure);endSure=0;b.classList.remove('sure');b.textContent='End';return tmClose()}
+ b.classList.add('sure');b.textContent='End session?';endSure=setTimeout(()=>{endSure=0;b.classList.remove('sure');b.textContent='End'},4000)}
+function tmPause(){if(!TM||TM.wait||TM.done||TM.seq[TM.i].k==='work')return;if(TM.paused){TM.paused=false;TM.end=Date.now()+TM.left*1000}else{TM.paused=true;TM.left=Math.max(0,(TM.end-Date.now())/1000)}tmBtns();tmTime()}
+function tmSide(open){const el=$('#tm');open=open??!el.classList.contains('sideopen');el.classList.toggle('sideopen',open);$('#tmsidebtn').setAttribute('aria-expanded',open)}
 function summarise(t,res){const main=res.filter(r=>r.rk!=='warm'),out={},lines=[];
  ARMS.forEach(a=>{const mine=main.filter(r=>r.arm===a);if(!mine.length)return;
   const mx=mine.filter(r=>r.rk==='max'||r.rk==='test'),hd=mine.filter(r=>r.rk==='hold'||r.rk==='light');
@@ -585,11 +778,6 @@ function summarise(t,res){const main=res.filter(r=>r.rk!=='warm'),out={},lines=[
   lines.push(`<div>${AN[a]}: ${bits.join(' · ')}</div>`)});
  return{out,html:lines.join('')}}
 let TMR=null;
-function tmFinish(){if(TM.seq[TM.i]&&TM.seq[TM.i].k==='work')recEnd();clearInterval(TM.iv);beep(990,.6);const t=TM.t,sm=TM.res.length?summarise(t,TM.res):null;TMR=sm&&sm.out;TM=null;$('#tmtare').hidden=true;$('#tm').className='tm';$('#tmres').innerHTML=sm?sm.html:'';$('#tmup').innerHTML='';$('#tql').hidden=true;
- $('#tmkind').textContent='';$('#tmarm').textContent='Session done';$('#tmnum').textContent='✓';$('#tmtgt').textContent='';$('#tmnext').textContent='';$('#tmstep').textContent='';$('#tmfill').style.width='100%';
- $('#tmend').hidden=true;$('#tmbtns').innerHTML=`<button class="big" id="tmlog">${t==='test'?'Enter test results':'Log this session'}</button><button id="tmclose">Close</button>`;$('#tmlog').focus()}
-function tmClose(){if(TM)clearInterval(TM.iv);TM=null;TQ.rec=null;$('#tmres').innerHTML='';$('#tm').hidden=true;try{WL&&WL.release()}catch(e){}WL=null;$('#go').focus()}
-function tmPause(){if(!TM)return;const b=$('#tmpause');if(TM.paused){TM.paused=false;TM.end=Date.now()+TM.left*1000;b.textContent='Pause'}else{TM.paused=true;TM.left=Math.max(0,(TM.end-Date.now())/1000);b.textContent='Resume'}}
 
 // ---------- log form ----------
 function renderForm(){const heavy=$('#f-type').value==='heavy';document.querySelectorAll('.heavyonly').forEach(e=>e.hidden=!heavy);checkReady()}
@@ -653,12 +841,23 @@ $('#dayinfo').addEventListener('click',e=>{const b=e.target.closest('[data-act]'
 $('#warmon').addEventListener('change',()=>renderFlow(weekState(sel)[selS]));
 $('#go').addEventListener('click',async()=>{const dy=weekState(sel)[selS],seq=buildSeq(dy);if(seq.length<2)return;
  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.resume)AC.resume()}catch(e){}
- tmBtns();$('#tmend').hidden=false;TMR=null;TQ.lastWork=null;$('#tmres').innerHTML='';if(TQ.on){seq[0].sub='Hands off the edge: zeroing the Tindeq';setTimeout(tqTare,900)}TM={seq,i:0,end:Date.now()+seq[0].s*1000,paused:false,t:dy.t,k:dy.k,res:[]};TM.iv=setInterval(tmTick,200);$('#tm').hidden=false;tmShow();tqUI();$('#tmpause').focus();if(!tqRaf)tqDraw();
+ TMR=null;TQ.lastWork=null;TQ.rec=null;$('#tmres').innerHTML='';$('#tmend').hidden=false;$('#tmend').textContent='End';$('#tmend').classList.remove('sure');
+ if(TQ.on){seq[0].sub='Hands off the edge: zeroing the Tindeq';setTimeout(tqTare,900)}
+ TM={seq,i:0,end:Date.now()+seq[0].s*1000,paused:false,wait:false,t:dy.t,k:dy.k,res:[],auto:$('#autoon').checked};
+ tmBuild(dy);TM.iv=setInterval(tmTick,200);$('#tm').hidden=false;document.body.style.overflow='hidden';tmSide(false);tmShow();tqUI();if(!tqRaf)tqDraw();
  try{WL=await navigator.wakeLock.request('screen')}catch(e){}});
-$('#tm').addEventListener('click',e=>{const id=e.target.id;
- if(id==='tmend'||id==='tmclose')tmClose();else if(id==='tmpause')tmPause();else if(id==='tmskip'&&TM)tmNext();
+$('#tm').addEventListener('click',e=>{const t=e.target.closest('button,#tmscrim');if(!t)return;const id=t.id;
+ if(id==='tmend')tmEnd();else if(id==='tmclose')tmClose();else if(id==='tmpause')tmPause();else if(id==='tmgo')tmGo();else if(id==='tmredo')tmRedo();
+ else if(id==='tmskip'&&TM)tmNext(TM.wait);else if(id==='tmsidebtn'||id==='tmscrim')tmSide();else if(id==='tmsideclose')tmSide(false);
  else if(id==='tmlog'){const dy=weekState(sel)[selS];tmClose();act(dy.t,dy.k,TMR)}else if(id==='tmtare')tqTare()});
-document.addEventListener('keydown',e=>{if($('#tm').hidden)return;if(e.key==='Escape')tmClose();else if(e.key===' '&&TM&&e.target.tagName!=='BUTTON'){e.preventDefault();tmPause()}else if(e.key==='ArrowRight'&&TM)tmNext()});
+document.addEventListener('keydown',e=>{if($('#tm').hidden)return;const btn=e.target.tagName==='BUTTON';
+ if(e.key==='Escape'){if($('#tm').classList.contains('sideopen'))tmSide(false);else tmEnd()}
+ else if(!TM||TM.done)return;
+ else if((e.key===' '||e.key==='Enter')&&TM.wait){e.preventDefault();tmGo()}
+ else if(e.key===' '&&!btn){e.preventDefault();tmPause()}
+ else if(e.key==='ArrowRight'&&!btn)tmNext(TM.wait)});
+$('#autoon').checked=localStorage.getItem('fs20-autostart')!=='0';
+$('#autoon').addEventListener('change',e=>{try{localStorage.setItem('fs20-autostart',e.target.checked?'1':'0')}catch(x){}});
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&TM&&!WL){try{WL=await navigator.wakeLock.request('screen')}catch(e){}}});
 $('#start').addEventListener('change',e=>{if(!e.target.value)return;S.profile.start=e.target.value;sel=null;put('profile',S.profile);renderAll()});
 $('#f-type').addEventListener('change',renderForm);
@@ -686,6 +885,7 @@ $('#copy').addEventListener('click',async()=>{const q=v=>{const s=String(v??'');
  try{await navigator.clipboard.writeText(rows.join('\n'));$('#copied').textContent='Copied to clipboard'}catch(err){$('#copied').textContent='Copying is blocked here'}});
 const roC=new ResizeObserver(()=>renderChart());roC.observe($('#chsvg'));
 if(window.claude)$('#bkdl').hidden=true;
+if('serviceWorker' in navigator&&!window.claude&&/^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href))navigator.serviceWorker.register('sw.js').catch(()=>{});
 renderAll();tqUI();setInterval(()=>{const hd=$('#tqhd');if(hd&&TQ.on&&(!TM||$('#tm').hidden))hd.textContent=kg(TQ.kg)+' kg'},150);
 
 // ---------- backup and restore ----------

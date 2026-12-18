@@ -1,0 +1,12 @@
+{
+  "name": "20mm Finger Block",
+  "short_name": "Finger Block",
+  "description": "8-week one-arm finger strength block with live Tindeq Progressor force.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101215",
+  "theme_color": "#101215",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
